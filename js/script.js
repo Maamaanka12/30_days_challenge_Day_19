@@ -1,6 +1,3 @@
-/* ============================================================
-   WELLREAD — shop interactions
-   ============================================================ */
 (function () {
   "use strict";
 
@@ -9,7 +6,10 @@
   const money = (n) => "$" + n.toFixed(2);
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  /* ---------- Catalogue ---------- */
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
   const books = [
     { id: "dune", title: "Dune", author: "Frank Herbert", category: "Sci-Fi", price: 18, c1: "#123f42", c2: "#0b2b2d", accent: "#e7b45f", pattern: "p-orb", why: "The desert, the politics, the dread. Still the best argument for reading slowly.", desc: "A noble family takes control of a desert planet and discovers that the spice beneath its sands is worth more than any throne." },
     { id: "secret-history", title: "The Secret History", author: "Donna Tartt", category: "Fiction", price: 19, c1: "#c8a2a6", c2: "#a97d82", accent: "#f4e9dd", pattern: "p-arc", why: "A campus novel with the temperature of a thriller and the manners of a tragedy.", desc: "A group of classics students at a small New England college take their studies a little too far." },
@@ -29,22 +29,32 @@
 
   const bookById = (id) => books.find((b) => b.id === id);
 
-  /* ---------- Cart state ---------- */
   const STORAGE_KEY = "wellread-cart";
   let cart = [];
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     if (Array.isArray(saved)) {
-      cart = saved.filter((i) => bookById(i.id) && Number(i.qty) > 0)
-                  .map((i) => ({ id: i.id, qty: Number(i.qty) }));
+      cart = saved
+        .filter((i) => bookById(i.id) && Number(i.qty) > 0)
+        .map((i) => ({ id: i.id, qty: Number(i.qty) }));
     }
-  } catch (e) { cart = []; }
+  } catch (e) {
+    cart = [];
+  }
 
   function saveCart() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)); } catch (e) { /* storage unavailable */ }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+    } catch (e) {}
   }
-  function cartCount() { return cart.reduce((n, i) => n + i.qty, 0); }
-  function cartTotal() { return cart.reduce((n, i) => n + bookById(i.id).price * i.qty, 0); }
+
+  function cartCount() {
+    return cart.reduce((n, i) => n + i.qty, 0);
+  }
+
+  function cartTotal() {
+    return cart.reduce((n, i) => n + bookById(i.id).price * i.qty, 0);
+  }
 
   function addToCart(id) {
     const item = cart.find((i) => i.id === id);
@@ -54,6 +64,7 @@
     updateCartUI();
     showToast(bookById(id).title + " added to your bag");
   }
+
   function changeQty(id, delta) {
     const item = cart.find((i) => i.id === id);
     if (!item) return;
@@ -62,6 +73,7 @@
     saveCart();
     updateCartUI();
   }
+
   function removeFromCart(id) {
     cart = cart.filter((i) => i.id !== id);
     saveCart();
@@ -93,11 +105,6 @@
     }).join("");
   }
 
-  function escapeHTML(str) {
-    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  }
-
-  /* ---------- Bag drawer ---------- */
   const drawer = $("#bagDrawer");
   const overlay = $("#drawerOverlay");
   let lastFocused = null;
@@ -112,6 +119,7 @@
     const close = $("#closeBag", drawer);
     if (close) close.focus();
   }
+
   function closeDrawer() {
     if (!drawer || !overlay) return;
     overlay.hidden = true;
@@ -124,9 +132,14 @@
   $$("#bagBtn").forEach((btn) => btn.addEventListener("click", openDrawer));
   if ($("#closeBag")) $("#closeBag").addEventListener("click", closeDrawer);
   if (overlay) overlay.addEventListener("click", closeDrawer);
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { closeDrawer(); closeModal(); }
+    if (e.key === "Escape") {
+      closeDrawer();
+      closeModal();
+    }
   });
+
   if ($("#drawerItems")) {
     $("#drawerItems").addEventListener("click", (e) => {
       const qtyBtn = e.target.closest("[data-qty]");
@@ -135,13 +148,13 @@
       if (removeBtn) removeFromCart(removeBtn.dataset.remove);
     });
   }
+
   if ($("#checkoutBtn")) {
     $("#checkoutBtn").addEventListener("click", () => {
       setMsg($("#checkoutMsg"), "Demo checkout — your bag is saved, but no payment was taken.", "success");
     });
   }
 
-  /* ---------- Toast ---------- */
   let toastTimer;
   function showToast(text) {
     const toast = $("#toast");
@@ -152,14 +165,15 @@
     toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2400);
   }
 
-  /* ---------- Book detail modal ---------- */
   let modal = null;
+
   function closeModal() {
     if (!modal) return;
     modal.remove();
     modal = null;
     document.body.style.overflow = "";
   }
+
   function openBookModal(id) {
     const b = bookById(id);
     if (!b) return;
@@ -186,11 +200,14 @@
     modal.addEventListener("click", (e) => {
       if (e.target === modal || e.target.closest(".modal__close")) closeModal();
       const add = e.target.closest("[data-modal-add]");
-      if (add) { addToCart(add.dataset.modalAdd); closeModal(); openDrawer(); }
+      if (add) {
+        addToCart(add.dataset.modalAdd);
+        closeModal();
+        openDrawer();
+      }
     });
   }
 
-  /* ---------- Shop: render / filter / sort ---------- */
   const grid = $("#bookGrid");
   const search = $("#searchInput");
   const sort = $("#sortSelect");
@@ -248,8 +265,10 @@
       renderBooks();
     });
   }
+
   if (search) search.addEventListener("input", (e) => { state.query = e.target.value; renderBooks(); });
   if (sort) sort.addEventListener("change", (e) => { state.sort = e.target.value; renderBooks(); });
+
   if (grid) {
     grid.addEventListener("click", (e) => {
       const add = e.target.closest("[data-add]");
@@ -258,21 +277,25 @@
         addToCart(add.dataset.add);
         add.textContent = "Added ✓";
         add.classList.add("is-added");
-        setTimeout(() => { add.textContent = "Add to bag"; add.classList.remove("is-added"); }, 1400);
+        setTimeout(() => {
+          add.textContent = "Add to bag";
+          add.classList.remove("is-added");
+        }, 1400);
       }
       if (detail) openBookModal(detail.dataset.detail);
     });
   }
+
   if ($("#clearFilters")) {
     $("#clearFilters").addEventListener("click", () => {
-      state.filter = "All"; state.query = "";
+      state.filter = "All";
+      state.query = "";
       if (search) search.value = "";
       $$(".chip", filterBar || document).forEach((c) => c.classList.toggle("is-selected", c.dataset.filter === "All"));
       renderBooks();
     });
   }
 
-  /* ---------- Forms ---------- */
   function setMsg(el, text, kind) {
     if (!el) return;
     el.textContent = text;
@@ -314,9 +337,15 @@
         const validInput = valid(input.value);
         field.classList.toggle("has-error", !validInput);
         if (errEl) errEl.textContent = validInput ? "" : error;
-        if (!validInput && ok) { input.focus(); ok = false; }
+        if (!validInput && ok) {
+          input.focus();
+          ok = false;
+        }
       });
-      if (!ok) { setMsg($("#contactMsg"), "Check the highlighted fields and try again.", "error"); return; }
+      if (!ok) {
+        setMsg($("#contactMsg"), "Check the highlighted fields and try again.", "error");
+        return;
+      }
       setMsg($("#contactMsg"), "Thanks! This is a demo form, so nothing was sent — but a real person usually replies within a day.", "success");
       contactForm.reset();
       $$(".field", contactForm).forEach((f) => f.classList.remove("has-error"));
@@ -324,7 +353,6 @@
     });
   }
 
-  /* ---------- Mobile nav ---------- */
   const navToggle = $("#navToggle");
   const nav = $("#primaryNav");
   if (navToggle && nav) {
@@ -343,12 +371,14 @@
     });
   }
 
-  /* ---------- Reveal on scroll ---------- */
   const revealItems = $$(".reveal");
   if ("IntersectionObserver" in window && revealItems.length) {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) { entry.target.classList.add("in-view"); observer.unobserve(entry.target); }
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          observer.unobserve(entry.target);
+        }
       });
     }, { threshold: .12, rootMargin: "0px 0px -40px 0px" });
     revealItems.forEach((el) => observer.observe(el));
@@ -356,10 +386,8 @@
     revealItems.forEach((el) => el.classList.add("in-view"));
   }
 
-  /* ---------- Footer year ---------- */
   $$("#year, .year").forEach((el) => { el.textContent = new Date().getFullYear(); });
 
-  /* ---------- Init ---------- */
   updateCartUI();
   renderBooks();
 })();
